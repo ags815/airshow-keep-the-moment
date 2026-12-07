@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#081a32">
+<meta name="description" content="按形状浏览中国航展「留住时光」创作素材，预览并下载 PNG 原图。">
+<title>航展「留住时光」创作背景参考图</title>
+<style>
+:root {
+  color-scheme: dark;
+  --base: #081a32;
+  --panel: #102943;
+  --ink: #f4f7ff;
+  --muted: #b9cce5;
+  --gold: #ffda8a;
+  --line: #36506c;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--base); color: var(--ink); line-height: 1.5; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.shell { max-width: 68rem; margin: auto; padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right)); }
+.brand {
+  display: flex; align-items: center; gap: .7rem; padding-block: 1rem;
+  font-size: .85rem; font-weight: 750; line-height: 1;
+}
+.brand .year { color: var(--gold); }
+.brand .partner { margin-left: auto; color: var(--muted); }
+.rule { width: 1px; height: 1rem; background: var(--line); }
+.hero {
+  position: relative; isolation: isolate; overflow: hidden; padding: 1.45rem 1rem 0;
+  border: 1px solid var(--line); border-radius: 1.25rem; text-align: center;
+  background: radial-gradient(ellipse at 45% 76%, #24538b 0%, #102d50 45%, #0b213c 76%);
+}
+.hero h1 { margin: 0; font-size: clamp(1.75rem, 7vw, 3.4rem); letter-spacing: -.045em; line-height: 1.17; }
+.hero h1 span { color: var(--gold); }
+.hero p { margin: .7rem 0 0; color: var(--muted); font-size: .875rem; }
+.stage {
+  position: relative; height: clamp(7.3rem, 37vw, 12rem); max-width: 31rem;
+  margin: .25rem auto 0; display: flex; align-items: center; justify-content: center;
+}
+.stage::before {
+  content: ""; position: absolute; inset: 26% -28% 22%; transform: rotate(-9deg);
+  border-block: 1px solid #6393d56b;
+  background: linear-gradient(0deg, transparent 34%, #6393d54d 50%, transparent 64%);
+}
+.stage img { position: absolute; object-fit: contain; filter: drop-shadow(0 7px 11px #030d1cb8); }
+.stage-circle { width: 33%; left: 12%; transform: translateY(6%) rotate(-9deg); }
+.stage-square { width: 32%; z-index: 1; transform: translateY(5%) rotate(-4deg); }
+.stage-portrait { width: 23%; right: 13%; max-height: 98%; transform: rotate(9deg); }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; margin: 1.3rem 0 .65rem; }
+.section-head h2, .gallery-title h1 { margin: 0; font-size: 1.25rem; font-weight: 780; }
+.section-head span, .gallery-title span { color: var(--muted); font-size: .875rem; }
+.categories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.category {
+  display: grid; min-width: 0; justify-items: center; gap: .2rem; padding: .65rem .25rem;
+  background: var(--panel); border: 1px solid var(--line); border-radius: .8rem;
+  font-size: .875rem; font-weight: 750; text-align: center;
+}
+.category img { width: 100%; height: clamp(3.7rem, 19vw, 7.6rem); object-fit: contain; }
+.category small { color: var(--muted); font-size: .75rem; font-weight: 500; }
+.note { margin: 1rem 0 1.25rem; font-size: .8125rem; color: var(--muted); }
+.gallery { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+.toolbar {
+  position: sticky; top: 0; z-index: 2; padding-block: max(.35rem, env(safe-area-inset-top)) .7rem;
+  background: var(--base); border-bottom: 1px solid var(--line);
+}
+.gallery-title { display: flex; gap: .5rem; align-items: center; }
+.gallery-title h1 { flex: 1; }
+.back, .close {
+  display: grid; align-items: center; justify-items: center; min-height: 44px; min-width: 44px;
+  padding: 0 .55rem; border-radius: .6rem; border: 1px solid var(--line); background: var(--panel);
+}
+.back { font-size: .875rem; }
+.switcher { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; margin-top: .65rem; padding: .2rem; background: #0e253e; border-radius: .7rem; }
+.switcher a { display: grid; place-items: center; min-height: 44px; border-radius: .55rem; font-size: .9rem; font-weight: 700; }
+.switcher [aria-current="true"] { background: var(--gold); color: var(--base); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-top: .75rem; }
+.tile {
+  min-width: 0; width: 100%; display: grid; grid-template-rows: auto 1fr; text-align: left;
+  padding: .42rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--panel);
+}
+.tile img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: .6rem; background: #091c32; }
+.tile.portrait img { aspect-ratio: 971/1619; }
+.tile span { padding: .45rem .22rem .2rem; font-size: .875rem; overflow-wrap: anywhere; }
+.preview {
+  position: fixed; inset: 0; z-index: 4; display: grid; justify-items: center;
+  background: #040c19d9; overscroll-behavior: contain;
+}
+.preview-panel {
+  width: 100%; height: 100%; min-height: 0; display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto; background: #091c32;
+}
+.preview-bar {
+  display: flex; align-items: center; gap: 1rem; justify-content: space-between;
+  padding: max(.55rem, env(safe-area-inset-top)) 1rem .55rem; border-bottom: 1px solid var(--line);
+}
+.preview-bar h2 { margin: 0; font-size: 1rem; }
+.close { padding: 0; font-size: 1.55rem; line-height: 1; }
+.workspace {
+  position: relative; min-height: 0; padding: .65rem; display: grid; place-items: center;
+  background: radial-gradient(ellipse at center, #183655, #091c32 75%);
+}
+.workspace img { display: block; width: 100%; height: 100%; min-height: 0; min-width: 0; object-fit: contain; }
+.actions {
+  display: grid; gap: .42rem; padding: .65rem 1rem max(.65rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line); background: #102640;
+}
+.actions a, .actions button {
+  display: grid; place-items: center; min-height: 44px; width: 100%;
+  border-radius: .65rem; font-weight: 750; text-align: center;
+}
+.actions .download { min-height: 50px; background: linear-gradient(#ffe7a9, #edbb60); color: #101f31; }
+.actions button { border: 1px solid var(--line); background: transparent; }
+.hint { margin: 0; text-align: center; font-size: .8125rem; color: var(--muted); }
+@media (min-width: 46rem) {
+  .hero { padding-top: 2.1rem; }
+  .hero h1 br { display: none; }
+  .categories { gap: 1rem; }
+  .category { padding: .85rem; font-size: 1rem; }
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  .preview { align-items: center; padding: 1rem; }
+  .preview-panel { width: min(45rem, 100%); height: min(48rem, 94vh); border: 1px solid var(--line); border-radius: 1.25rem; overflow: hidden; }
+}
+@media (orientation: landscape) and (max-height: 32rem) {
+  .actions { grid-template-columns: 1.4fr 1fr; }
+  .hint { grid-column: 1 / -1; }
+}
+</style>
+</head>
+<body>
+<main id="content">
+  <section id="home" class="shell">
+    <header class="brand"><span>中国航展</span><span class="rule" aria-hidden="true"></span><span class="year">30周年 · 1996–2026</span><span class="partner">WowNow</span></header>
+    <div class="hero">
+      <h1>航展<span>「留住时光」</span><br>创作背景参考图</h1>
+      <p>选形状，预览并下载 PNG 原图</p>
+      <div class="stage" aria-hidden="true">
+        <img class="stage-circle" src="./thumb-square-01.png" alt="">
+        <img class="stage-square" src="./thumb-square-04.png" alt="">
+        <img class="stage-portrait" src="./thumb-portrait-01.png" alt="">
+      </div>
+    </div>
+    <div class="section-head"><h2>选择形状</h2><span>共 10 张素材</span></div>
+    <nav id="categories" class="categories" aria-label="素材形状"></nav>
+    <p class="note">素材仅供航展「留住时光」主题创作参考。</p>
+  </section>
+  <section id="gallery" class="gallery" hidden>
+    <header class="toolbar">
+      <div class="shell">
+        <div class="gallery-title"><a class="back" href="#home">首页</a><h1 id="galleryTitle" tabindex="-1"></h1><span id="galleryCount"></span></div>
+        <nav id="switcher" class="switcher" aria-label="切换素材形状"></nav>
+      </div>
+    </header>
+    <div id="grid" class="shell grid"></div>
+  </section>
+</main>
+<div id="preview" class="preview" role="dialog" aria-modal="true" aria-labelledby="previewTitle" hidden>
+  <div class="preview-panel">
+    <header class="preview-bar">
+      <h2 id="previewTitle"></h2>
+      <button id="close" class="close" type="button" aria-label="关闭预览">×</button>
+    </header>
+    <div class="workspace"><img id="fullImage" alt=""></div>
+    <div class="actions">
+      <a id="downloadLink" class="download" download>下载图片</a>
+      <button id="returnMini" type="button">返回小程序</button>
+      <p id="wechatHint" class="hint" hidden>若微信未弹出下载，可长按上方图片保存。</p>
+    </div>
+  </div>
+</div>
+<script>
+const groups = {
+  circle: { name: '圆形', items: [
+    ['square-01.png', '战机近景与编队飞行'],
+    ['square-02.png', '彩色航迹与航展机群'],
+    ['square-03.png', '编队飞行与大型运输机'],
+    ['square-05.png', '特技编队与航展现场']
+  ]},
+  square: { name: '正方形', items: [
+    ['square-04.png', '正方形参考图 01'],
+    ['square-06.png', '正方形参考图 02'],
+    ['square-07.png', '正方形参考图 03']
+  ]},
+  rectangle: { name: '长方形', items: [
+    ['portrait-01.png', '长方形参考图 01'],
+    ['portrait-02.png', '长方形参考图 02'],
+    ['portrait-03.png', '长方形参考图 03']
+  ]}
+};
+const find = id => document.getElementById(id);
+const thumb = file => './thumb-' + file;
+const asset = file => './' + file;
+const home = find('home');
+const gallery = find('gallery');
+const preview = find('preview');
+const grid = find('grid');
+const closeButton = find('close');
+const fullImage = find('fullImage');
+const downloadLink = find('downloadLink');
+const keys = Object.keys(groups);
+const wechat = /MicroMessenger/i.test(navigator.userAgent);
+let activeCategory = '';
+let activeImage = '';
+let returnFocus = null;
+
+find('categories').innerHTML = keys.map(key => {
+  const category = groups[key];
+  return `<a class="category" href="#${key}"><img src="${thumb(category.items[0][0])}" alt=""><span>${category.name}</span><small>${category.items.length} 张</small></a>`;
+}).join('');
+find('switcher').innerHTML = keys.map(key => `<a href="#${key}" data-shape="${key}">${groups[key].name}</a>`).join('');
+
+function renderCategory(key) {
+  home.hidden = Boolean(key);
+  gallery.hidden = !key;
+  activeCategory = key;
+  if (!key) return;
+  const group = groups[key];
+  find('galleryTitle').textContent = group.name + '背景素材';
+  find('galleryCount').textContent = group.items.length + ' 张';
+  find('switcher').querySelectorAll('a').forEach(link => {
+    if (link.dataset.shape === key) link.setAttribute('aria-current', 'true');
+    else link.removeAttribute('aria-current');
+  });
+  grid.innerHTML = group.items.map(([file, title]) => `
+    <a class="tile ${key === 'rectangle' ? 'portrait' : ''}" data-file="${file}" href="#${key}/${file}">
+      <img src="${thumb(file)}" alt="" loading="lazy" decoding="async"><span>${title}</span>
+    </a>`).join('');
+}
+
+function showPreview(file, title) {
+  fullImage.src = asset(file);
+  fullImage.alt = title;
+  find('previewTitle').textContent = title;
+  downloadLink.href = asset(file) + (location.protocol === 'file:' ? '' : '?download=1');
+  downloadLink.download = '航展留住时光-' + file;
+  find('wechatHint').hidden = !wechat;
+  preview.hidden = false;
+  find('content').inert = true;
+  document.body.style.overflow = 'hidden';
+  closeButton.focus({preventScroll: true});
+}
+
+function render() {
+  const [key, filename] = location.hash.slice(1).split('/');
+  const category = keys.includes(key) ? key : '';
+  const item = category && groups[category].items.find(([file]) => file === filename);
+  const changed = category !== activeCategory;
+  if (changed) {
+    renderCategory(category);
+    window.scrollTo(0, 0);
+  }
+  if (item && item[0] !== activeImage) {
+    returnFocus = grid.querySelector('[data-file="' + item[0] + '"]');
+    activeImage = item[0];
+    showPreview(...item);
+  } else if (!item && activeImage) {
+    activeImage = '';
+    preview.hidden = true;
+    find('content').inert = false;
+    document.body.style.overflow = '';
+    fullImage.removeAttribute('src');
+    if (!changed && returnFocus) returnFocus.focus({preventScroll: true});
+  }
+  if (changed && category && !item) find('galleryTitle').focus({preventScroll: true});
+}
+
+grid.addEventListener('click', event => {
+  const link = event.target.closest('a[data-file]');
+  if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  history.pushState({fromGallery: true}, '', link.hash);
+  render();
+});
+function closePreview() {
+  if (history.state && history.state.fromGallery) history.back();
+  else {
+    history.replaceState(null, '', '#' + activeCategory);
+    render();
+  }
+}
+closeButton.addEventListener('click', closePreview);
+preview.addEventListener('click', event => { if (event.target === preview) closePreview(); });
+document.addEventListener('keydown', event => {
+  if (preview.hidden) return;
+  if (event.key === 'Escape') closePreview();
+  if (event.key === 'Tab') {
+    const controls = [closeButton, downloadLink, find('returnMini')];
+    if (event.shiftKey && document.activeElement === controls[0]) {
+      event.preventDefault();
+      controls[2].focus();
+    } else if (!event.shiftKey && document.activeElement === controls[2]) {
+      event.preventDefault();
+      controls[0].focus();
+    }
+  }
+});
+
+find('returnMini').addEventListener('click', () => {
+  const miniProgram = window.wx && window.wx.miniProgram;
+  if (miniProgram && typeof miniProgram.navigateBack === 'function') {
+    miniProgram.navigateBack({delta: 1, fail: closePreview});
+  } else {
+    closePreview();
+  }
+});
+if (wechat) {
+  const sdk = document.createElement('script');
+  sdk.src = 'https://res.wx.qq.com/open/js/jweixin-1.6.0.js';
+  sdk.async = true;
+  document.head.appendChild(sdk);
+}
+window.addEventListener('hashchange', render);
+window.addEventListener('popstate', render);
+render();
+</script>
+</body>
+</html>
