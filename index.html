@@ -113,15 +113,13 @@ a { color: inherit; text-decoration: none; }
   display: grid; gap: .42rem; padding: .65rem 1rem max(.65rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--line); background: #102640;
 }
-.actions button {
+.actions button, .actions a {
   display: grid; place-items: center; min-height: 44px; width: 100%;
-  border-radius: .65rem; font-weight: 750; text-align: center;
+  border: 1px solid var(--line); border-radius: .65rem;
+  background: transparent; font-weight: 750; text-align: center;
 }
 .actions .download { min-height: 50px; background: linear-gradient(#ffe7a9, #edbb60); color: #101f31; }
 .actions .download:disabled { cursor: wait; opacity: .72; }
-.actions button { border: 1px solid var(--line); background: transparent; }
-.actions .secondary-actions { display: flex; gap: .42rem; }
-.actions .secondary-actions button { flex: 1; }
 .hint { margin: 0; text-align: center; font-size: .8125rem; color: var(--muted); }
 @media (min-width: 46rem) {
   .hero { padding-top: 2.1rem; }
@@ -180,12 +178,8 @@ a { color: inherit; text-decoration: none; }
     <div class="workspace"><img id="fullImage" alt=""></div>
     <div class="actions">
       <button id="downloadLink" class="download" type="button" disabled>正在准备原图…</button>
-      <div class="secondary-actions">
-        <button id="downloadFallback" type="button" hidden>下载到默认位置</button>
-        <button id="returnMini" type="button">返回小程序</button>
-      </div>
+      <a id="returnMini" href="https://wxmpurl.cn/g0ESPMzXzor">返回小程序</a>
       <p id="saveStatus" class="hint" role="status" hidden></p>
-      <p id="saveHint" class="hint" hidden></p>
     </div>
   </div>
 </div>
@@ -218,15 +212,12 @@ const grid = find('grid');
 const closeButton = find('close');
 const fullImage = find('fullImage');
 const downloadLink = find('downloadLink');
-const downloadFallback = find('downloadFallback');
 const saveStatus = find('saveStatus');
-const saveHint = find('saveHint');
 const keys = Object.keys(groups);
 const wechat = /MicroMessenger/i.test(navigator.userAgent);
 const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const mobile = ios || /Android/i.test(navigator.userAgent);
-const desktopPicker = !mobile && typeof window.showSaveFilePicker === 'function';
 let activeCategory = '';
 let activeImage = '';
 let returnFocus = null;
@@ -284,8 +275,6 @@ function readLocalPng(file) {
 async function prepareDownload(item) {
   downloadLink.disabled = true;
   downloadLink.textContent = '正在准备原图…';
-  downloadFallback.hidden = true;
-  saveHint.hidden = true;
   saveStatus.hidden = true;
   try {
     let bytes;
@@ -301,24 +290,16 @@ async function prepareDownload(item) {
       throw new Error('Original PNG is invalid');
     }
     const png = new Blob([bytes], {type: 'image/png'});
-    item.png = png;
-    item.saveName = '航展留住时光-' + item.file;
     item.previewUrl = URL.createObjectURL(png);
     fullImage.src = wechat ? asset(item.file) : item.previewUrl;
     if (mobile && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
-      const files = [new File([png], item.saveName, {type: 'image/png'})];
+      const files = [new File([png], '航展留住时光-' + item.file, {type: 'image/png'})];
       if (navigator.canShare({files})) item.shareFiles = files;
     }
-    downloadLink.textContent = desktopPicker ? '另存为…' : '保存选项';
-    if (item.shareFiles) {
-      saveHint.textContent = ios
-        ? '可在系统菜单中选择「存储图像」「存储到文件」或其他 App。'
-        : '可在系统菜单中选择可用的保存位置或 App。';
-      saveHint.hidden = false;
-    }
+    item.ready = true;
+    downloadLink.textContent = '保存到相册';
   } catch (error) {
     if (item !== download) return;
-    item.png = null;
     saveStatus.textContent = '原图加载失败，请重试。';
     saveStatus.hidden = false;
     downloadLink.textContent = '重新加载原图';
@@ -328,76 +309,38 @@ async function prepareDownload(item) {
 
 function releaseDownload() {
   if (!download) return;
-  const {controller, previewUrl, fileUrl} = download;
+  const {controller, previewUrl} = download;
   download = null;
   controller.abort();
   if (previewUrl) URL.revokeObjectURL(previewUrl);
-  if (fileUrl) setTimeout(() => URL.revokeObjectURL(fileUrl), 60000);
 }
 
-function downloadToDefaultLocation(item) {
-  if (!item.fileUrl) {
-    item.fileUrl = URL.createObjectURL(new Blob([item.png], {type: 'application/octet-stream'}));
+function showAlbumHint(systemMenuOpened) {
+  if (!mobile) {
+    saveStatus.textContent = '请在手机上打开此页，将图片保存到相册。';
+  } else if (systemMenuOpened) {
+    saveStatus.textContent = '请选择系统菜单中的「存储图像」或相册。若未显示，可长按上方原图保存。';
+  } else {
+    saveStatus.textContent = '请长按上方原图，在浏览器菜单中选择保存图片。';
   }
-  const link = document.createElement('a');
-  link.href = item.fileUrl;
-  link.download = item.saveName;
-  link.hidden = true;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+  saveStatus.hidden = false;
 }
 
-function showManualSaveOptions() {
-  downloadFallback.hidden = false;
-  saveHint.textContent = mobile
-    ? '当前浏览器无法打开系统保存菜单。可长按上方图片，或选择「下载到默认位置」。'
-    : '当前浏览器无法打开保存窗口。可右键图片选择「图片另存为」，或选择「下载到默认位置」。';
-  saveHint.hidden = false;
-}
-
-async function saveWithPicker(item) {
-  const handle = await window.showSaveFilePicker({
-    suggestedName: item.saveName,
-    types: [{description: 'PNG 图片', accept: {'image/png': ['.png']}}]
-  });
-  const writable = await handle.createWritable();
-  try {
-    await writable.write(item.png);
-    await writable.close();
-  } catch (error) {
-    await writable.abort().catch(() => {});
-    throw error;
-  }
-  if (item === download) {
-    saveStatus.textContent = 'PNG 原图已保存。';
-    saveStatus.hidden = false;
-  }
-}
-
-downloadFallback.addEventListener('click', () => {
-  if (downloadFallback.hidden || !download || !download.png) return;
-  downloadToDefaultLocation(download);
-});
 downloadLink.addEventListener('click', async () => {
   const item = download;
   if (!item || downloadLink.disabled) return;
-  if (!item.png) {
+  if (!item.ready) {
     prepareDownload(item);
     return;
   }
-  saveStatus.hidden = true;
-  if (!desktopPicker && !item.shareFiles) {
-    showManualSaveOptions();
-    return;
-  }
+  showAlbumHint(Boolean(item.shareFiles));
+  if (!item.shareFiles) return;
   downloadLink.disabled = true;
   try {
-    if (desktopPicker) await saveWithPicker(item);
-    else await navigator.share({files: item.shareFiles});
+    await navigator.share({files: item.shareFiles});
   } catch (error) {
     if (item === download && error.name !== 'AbortError') {
-      showManualSaveOptions();
+      showAlbumHint(false);
     }
   } finally {
     if (item === download) downloadLink.disabled = false;
@@ -473,20 +416,6 @@ document.addEventListener('keydown', event => {
   }
 });
 
-find('returnMini').addEventListener('click', () => {
-  const miniProgram = window.wx && window.wx.miniProgram;
-  if (miniProgram && typeof miniProgram.navigateBack === 'function') {
-    miniProgram.navigateBack({delta: 1, fail: closePreview});
-  } else {
-    closePreview();
-  }
-});
-if (wechat) {
-  const sdk = document.createElement('script');
-  sdk.src = 'https://res.wx.qq.com/open/js/jweixin-1.6.0.js';
-  sdk.async = true;
-  document.head.appendChild(sdk);
-}
 window.addEventListener('hashchange', render);
 window.addEventListener('popstate', render);
 render();
