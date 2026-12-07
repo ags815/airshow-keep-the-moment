@@ -181,10 +181,10 @@ a { color: inherit; text-decoration: none; }
     <div class="actions">
       <button id="downloadLink" class="download" type="button" disabled>正在准备原图…</button>
       <div class="secondary-actions">
-        <button id="downloadFallback" type="button" hidden>下载原图</button>
+        <button id="downloadFallback" type="button" hidden>下载到默认位置</button>
         <button id="returnMini" type="button">返回小程序</button>
       </div>
-      <p id="downloadError" class="hint" role="status" hidden></p>
+      <p id="saveStatus" class="hint" role="status" hidden></p>
       <p id="saveHint" class="hint" hidden></p>
     </div>
   </div>
@@ -219,13 +219,14 @@ const closeButton = find('close');
 const fullImage = find('fullImage');
 const downloadLink = find('downloadLink');
 const downloadFallback = find('downloadFallback');
-const downloadError = find('downloadError');
+const saveStatus = find('saveStatus');
 const saveHint = find('saveHint');
 const keys = Object.keys(groups);
 const wechat = /MicroMessenger/i.test(navigator.userAgent);
 const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const mobile = ios || /Android/i.test(navigator.userAgent);
+const desktopPicker = !mobile && typeof window.showSaveFilePicker === 'function';
 let activeCategory = '';
 let activeImage = '';
 let returnFocus = null;
@@ -285,7 +286,7 @@ async function prepareDownload(item) {
   downloadLink.textContent = '正在准备原图…';
   downloadFallback.hidden = true;
   saveHint.hidden = true;
-  downloadError.hidden = true;
+  saveStatus.hidden = true;
   try {
     let bytes;
     if (location.protocol === 'file:') {
@@ -300,25 +301,26 @@ async function prepareDownload(item) {
       throw new Error('Original PNG is invalid');
     }
     const png = new Blob([bytes], {type: 'image/png'});
+    item.png = png;
+    item.saveName = '航展留住时光-' + item.file;
     item.previewUrl = URL.createObjectURL(png);
-    item.fileUrl = URL.createObjectURL(new Blob([bytes], {type: 'application/octet-stream'}));
     fullImage.src = wechat ? asset(item.file) : item.previewUrl;
     if (mobile && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
-      const files = [new File([png], '航展留住时光-' + item.file, {type: 'image/png'})];
+      const files = [new File([png], item.saveName, {type: 'image/png'})];
       if (navigator.canShare({files})) item.shareFiles = files;
     }
-    downloadLink.textContent = item.shareFiles ? (ios ? '保存到相册' : '保存图片') : '下载图片';
-    downloadFallback.hidden = !item.shareFiles;
-    if (mobile) {
-      saveHint.textContent = item.shareFiles
-        ? '在系统菜单中选择「存储图像」或相册。'
-        : '也可长按图片，使用浏览器的保存选项。';
+    downloadLink.textContent = desktopPicker ? '另存为…' : '保存选项';
+    if (item.shareFiles) {
+      saveHint.textContent = ios
+        ? '可在系统菜单中选择「存储图像」「存储到文件」或其他 App。'
+        : '可在系统菜单中选择可用的保存位置或 App。';
       saveHint.hidden = false;
     }
   } catch (error) {
     if (item !== download) return;
-    downloadError.textContent = '原图加载失败，请重试。';
-    downloadError.hidden = false;
+    item.png = null;
+    saveStatus.textContent = '原图加载失败，请重试。';
+    saveStatus.hidden = false;
     downloadLink.textContent = '重新加载原图';
   }
   downloadLink.disabled = false;
@@ -326,50 +328,80 @@ async function prepareDownload(item) {
 
 function releaseDownload() {
   if (!download) return;
-  const {controller, previewUrl, fileUrl, requested} = download;
+  const {controller, previewUrl, fileUrl} = download;
   download = null;
   controller.abort();
   if (previewUrl) URL.revokeObjectURL(previewUrl);
-  if (fileUrl && requested) setTimeout(() => URL.revokeObjectURL(fileUrl), 60000);
-  else if (fileUrl) URL.revokeObjectURL(fileUrl);
+  if (fileUrl) setTimeout(() => URL.revokeObjectURL(fileUrl), 60000);
 }
 
-function saveFile(item) {
+function downloadToDefaultLocation(item) {
+  if (!item.fileUrl) {
+    item.fileUrl = URL.createObjectURL(new Blob([item.png], {type: 'application/octet-stream'}));
+  }
   const link = document.createElement('a');
   link.href = item.fileUrl;
-  link.download = '航展留住时光-' + item.file;
+  link.download = item.saveName;
   link.hidden = true;
   document.body.appendChild(link);
-  item.requested = true;
-  // Start the download in the same user gesture. The link never points to an image page.
   link.click();
   link.remove();
 }
 
+function showManualSaveOptions() {
+  downloadFallback.hidden = false;
+  saveHint.textContent = mobile
+    ? '当前浏览器无法打开系统保存菜单。可长按上方图片，或选择「下载到默认位置」。'
+    : '当前浏览器无法打开保存窗口。可右键图片选择「图片另存为」，或选择「下载到默认位置」。';
+  saveHint.hidden = false;
+}
+
+async function saveWithPicker(item) {
+  const handle = await window.showSaveFilePicker({
+    suggestedName: item.saveName,
+    types: [{description: 'PNG 图片', accept: {'image/png': ['.png']}}]
+  });
+  const writable = await handle.createWritable();
+  try {
+    await writable.write(item.png);
+    await writable.close();
+  } catch (error) {
+    await writable.abort().catch(() => {});
+    throw error;
+  }
+  if (item === download) {
+    saveStatus.textContent = 'PNG 原图已保存。';
+    saveStatus.hidden = false;
+  }
+}
+
 downloadFallback.addEventListener('click', () => {
-  if (download && download.fileUrl) saveFile(download);
+  if (downloadFallback.hidden || !download || !download.png) return;
+  downloadToDefaultLocation(download);
 });
-downloadLink.addEventListener('click', () => {
+downloadLink.addEventListener('click', async () => {
   const item = download;
   if (!item || downloadLink.disabled) return;
-  if (!item.fileUrl) {
+  if (!item.png) {
     prepareDownload(item);
     return;
   }
-  if (!item.shareFiles) {
-    saveFile(item);
+  saveStatus.hidden = true;
+  if (!desktopPicker && !item.shareFiles) {
+    showManualSaveOptions();
     return;
   }
   downloadLink.disabled = true;
-  downloadError.hidden = true;
-  navigator.share({files: item.shareFiles}).catch(error => {
+  try {
+    if (desktopPicker) await saveWithPicker(item);
+    else await navigator.share({files: item.shareFiles});
+  } catch (error) {
     if (item === download && error.name !== 'AbortError') {
-      downloadError.textContent = '系统保存菜单不可用，可选择「下载原图」或长按图片保存。';
-      downloadError.hidden = false;
+      showManualSaveOptions();
     }
-  }).finally(() => {
+  } finally {
     if (item === download) downloadLink.disabled = false;
-  });
+  }
 });
 
 function showPreview(file, title) {
