@@ -56,14 +56,16 @@ a { color: inherit; text-decoration: none; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; margin: 1.3rem 0 .65rem; }
 .section-head h2, .gallery-title h1 { margin: 0; font-size: 1.25rem; font-weight: 780; }
 .section-head span, .gallery-title span { color: var(--muted); font-size: .875rem; }
-.categories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.categories { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .category {
-  display: grid; min-width: 0; justify-items: center; gap: .2rem; padding: .65rem .25rem;
+  display: grid; min-width: 0; grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  align-items: center; gap: .85rem; padding: .5rem .75rem;
   background: var(--panel); border: 1px solid var(--line); border-radius: .8rem;
-  font-size: .875rem; font-weight: 750; text-align: center;
+  font-size: 1rem; font-weight: 750;
 }
-.category img { width: 100%; height: clamp(3.7rem, 19vw, 7.6rem); object-fit: contain; }
-.category small { color: var(--muted); font-size: .75rem; font-weight: 500; }
+.category img { display: block; width: 100%; height: 3.5rem; object-fit: contain; }
+.category small { color: var(--muted); font-size: .875rem; font-weight: 500; white-space: nowrap; }
+.category:active { background: #1b3b5c; border-color: var(--gold); }
 .note { margin: 1rem 0 1.25rem; font-size: .8125rem; color: var(--muted); }
 .gallery { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
 .toolbar {
@@ -121,11 +123,17 @@ a { color: inherit; text-decoration: none; }
 @media (min-width: 46rem) {
   .hero { padding-top: 2.1rem; }
   .hero h1 br { display: none; }
-  .categories { gap: 1rem; }
-  .category { padding: .85rem; font-size: 1rem; }
   .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
   .preview { align-items: center; padding: 1rem; }
   .preview-panel { width: min(45rem, 100%); height: min(48rem, 94vh); border: 1px solid var(--line); border-radius: 1.25rem; overflow: hidden; }
+}
+@media (min-width: 52rem) {
+  .categories { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  .category {
+    grid-template-columns: minmax(0, 1fr); justify-items: center; gap: .2rem;
+    padding: .85rem; text-align: center;
+  }
+  .category img { height: 7.6rem; }
 }
 @media (orientation: landscape) and (max-height: 32rem) {
   .actions { grid-template-columns: 1.4fr 1fr; }
