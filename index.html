@@ -113,7 +113,7 @@ a { color: inherit; text-decoration: none; }
   display: grid; gap: .42rem; padding: .65rem 1rem max(.65rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--line); background: #102640;
 }
-.actions button {
+.actions button, .actions a {
   display: grid; place-items: center; min-height: 44px; width: 100%;
   border: 1px solid var(--line); border-radius: .65rem;
   background: transparent; font-weight: 750; text-align: center;
@@ -174,6 +174,7 @@ a { color: inherit; text-decoration: none; }
     <div class="workspace"><img id="fullImage" alt=""></div>
     <div class="actions">
       <button id="downloadLink" class="download" type="button" disabled>正在准备原图…</button>
+      <a id="downloadOriginal" download hidden>下载 PNG 原图</a>
       <p id="saveStatus" class="hint" role="status" hidden></p>
     </div>
   </div>
@@ -207,6 +208,7 @@ const grid = find('grid');
 const closeButton = find('close');
 const fullImage = find('fullImage');
 const downloadLink = find('downloadLink');
+const downloadOriginal = find('downloadOriginal');
 const saveStatus = find('saveStatus');
 const keys = Object.keys(groups);
 const wechat = /MicroMessenger/i.test(navigator.userAgent);
@@ -271,6 +273,8 @@ async function prepareDownload(item) {
   downloadLink.disabled = true;
   downloadLink.textContent = '正在准备原图…';
   saveStatus.hidden = true;
+  downloadOriginal.hidden = true;
+  downloadOriginal.removeAttribute('href');
   try {
     let bytes;
     if (location.protocol === 'file:') {
@@ -284,15 +288,19 @@ async function prepareDownload(item) {
     if (bytes.length < 8 || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71) {
       throw new Error('Original PNG is invalid');
     }
-    const png = new Blob([bytes], {type: 'image/png'});
-    item.previewUrl = URL.createObjectURL(png);
+    item.png = new Blob([bytes], {type: 'image/png'});
+    item.saveName = '航展留住时光-' + item.file;
+    item.previewUrl = URL.createObjectURL(item.png);
     fullImage.src = wechat ? asset(item.file) : item.previewUrl;
     if (mobile && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
-      const files = [new File([png], '航展留住时光-' + item.file, {type: 'image/png'})];
-      if (navigator.canShare({files})) item.shareFiles = files;
+      const files = [new File([item.png], item.saveName, {type: 'image/png'})];
+      try {
+        if (navigator.canShare({files})) item.shareFiles = files;
+      } catch (error) {
+        // Some embedded browsers expose the API but block sharing files.
+      }
     }
-    item.ready = true;
-    downloadLink.textContent = '保存到相册';
+    downloadLink.textContent = mobile ? '保存到相册' : '保存图片';
   } catch (error) {
     if (item !== download) return;
     saveStatus.textContent = '原图加载失败，请重试。';
@@ -304,34 +312,69 @@ async function prepareDownload(item) {
 
 function releaseDownload() {
   if (!download) return;
-  const {controller, previewUrl} = download;
+  const {controller, previewUrl, fileUrl} = download;
   download = null;
   controller.abort();
   if (previewUrl) URL.revokeObjectURL(previewUrl);
+  if (fileUrl) setTimeout(() => URL.revokeObjectURL(fileUrl), 60000);
 }
 
-function showAlbumHint(systemMenuOpened) {
+function showSaveOptions(item, systemMenuOpened = false) {
+  if (!item.fileUrl) {
+    item.fileUrl = URL.createObjectURL(new Blob([item.png], {type: 'application/octet-stream'}));
+  }
+  downloadOriginal.href = item.fileUrl;
+  downloadOriginal.download = item.saveName;
+  downloadOriginal.hidden = false;
   saveStatus.textContent = systemMenuOpened
     ? '请选择系统菜单中的「存储图像」或相册。如点击按钮无法下载时，请长按图片进行下载。'
     : '如点击按钮无法下载时，请长按图片进行下载。';
   saveStatus.hidden = false;
 }
 
+async function saveOnDesktop(item) {
+  const handle = await window.showSaveFilePicker({
+    suggestedName: item.saveName,
+    types: [{description: 'PNG 图片', accept: {'image/png': ['.png']}}]
+  });
+  const writer = await handle.createWritable();
+  try {
+    await writer.write(item.png);
+    await writer.close();
+  } catch (error) {
+    await writer.abort().catch(() => {});
+    throw error;
+  }
+  if (item === download) {
+    saveStatus.textContent = 'PNG 原图已保存。';
+    saveStatus.hidden = false;
+  }
+}
+
 downloadLink.addEventListener('click', async () => {
   const item = download;
   if (!item || downloadLink.disabled) return;
-  if (!item.ready) {
+  if (!item.png) {
     prepareDownload(item);
     return;
   }
-  showAlbumHint(Boolean(item.shareFiles));
-  if (!item.shareFiles) return;
+  const useFilePicker = !mobile && typeof window.showSaveFilePicker === 'function';
+  if (!item.shareFiles && !useFilePicker) {
+    showSaveOptions(item);
+    return;
+  }
   downloadLink.disabled = true;
   try {
-    await navigator.share({files: item.shareFiles});
+    if (useFilePicker) {
+      await saveOnDesktop(item);
+    } else {
+      const sharing = navigator.share({files: item.shareFiles});
+      showSaveOptions(item, true);
+      await sharing;
+    }
   } catch (error) {
     if (item === download && error.name !== 'AbortError') {
-      showAlbumHint(false);
+      showSaveOptions(item);
     }
   } finally {
     if (item === download) downloadLink.disabled = false;
@@ -396,7 +439,7 @@ document.addEventListener('keydown', event => {
   if (preview.hidden) return;
   if (event.key === 'Escape') closePreview();
   if (event.key === 'Tab') {
-    const lastControl = downloadLink.disabled ? closeButton : downloadLink;
+    const lastControl = !downloadOriginal.hidden ? downloadOriginal : (downloadLink.disabled ? closeButton : downloadLink);
     if (event.shiftKey && document.activeElement === closeButton) {
       event.preventDefault();
       lastControl.focus();
