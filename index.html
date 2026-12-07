@@ -113,12 +113,15 @@ a { color: inherit; text-decoration: none; }
   display: grid; gap: .42rem; padding: .65rem 1rem max(.65rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--line); background: #102640;
 }
-.actions a, .actions button {
+.actions button {
   display: grid; place-items: center; min-height: 44px; width: 100%;
   border-radius: .65rem; font-weight: 750; text-align: center;
 }
 .actions .download { min-height: 50px; background: linear-gradient(#ffe7a9, #edbb60); color: #101f31; }
+.actions .download:disabled { cursor: wait; opacity: .72; }
 .actions button { border: 1px solid var(--line); background: transparent; }
+.actions .secondary-actions { display: flex; gap: .42rem; }
+.actions .secondary-actions button { flex: 1; }
 .hint { margin: 0; text-align: center; font-size: .8125rem; color: var(--muted); }
 @media (min-width: 46rem) {
   .hero { padding-top: 2.1rem; }
@@ -176,9 +179,13 @@ a { color: inherit; text-decoration: none; }
     </header>
     <div class="workspace"><img id="fullImage" alt=""></div>
     <div class="actions">
-      <a id="downloadLink" class="download" download>下载图片</a>
-      <button id="returnMini" type="button">返回小程序</button>
-      <p id="wechatHint" class="hint" hidden>若微信未弹出下载，可长按上方图片保存。</p>
+      <button id="downloadLink" class="download" type="button" disabled>正在准备原图…</button>
+      <div class="secondary-actions">
+        <button id="downloadFallback" type="button" hidden>下载原图</button>
+        <button id="returnMini" type="button">返回小程序</button>
+      </div>
+      <p id="downloadError" class="hint" role="status" hidden></p>
+      <p id="saveHint" class="hint" hidden></p>
     </div>
   </div>
 </div>
@@ -211,11 +218,18 @@ const grid = find('grid');
 const closeButton = find('close');
 const fullImage = find('fullImage');
 const downloadLink = find('downloadLink');
+const downloadFallback = find('downloadFallback');
+const downloadError = find('downloadError');
+const saveHint = find('saveHint');
 const keys = Object.keys(groups);
 const wechat = /MicroMessenger/i.test(navigator.userAgent);
+const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const mobile = ios || /Android/i.test(navigator.userAgent);
 let activeCategory = '';
 let activeImage = '';
 let returnFocus = null;
+let download = null;
 
 find('categories').innerHTML = keys.map(key => {
   const category = groups[key];
@@ -241,17 +255,134 @@ function renderCategory(key) {
     </a>`).join('');
 }
 
+function readLocalPng(file) {
+  // Classic scripts can load companion files from a local HTML page without fetch.
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'offline-downloads/' + file + '.js';
+    script.onload = () => {
+      script.remove();
+      try {
+        const raw = atob(script.originalPng);
+        script.originalPng = null;
+        const bytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+        resolve(bytes);
+      } catch (error) {
+        reject(error);
+      }
+    };
+    script.onerror = () => {
+      script.remove();
+      reject(new Error('Original PNG could not be loaded'));
+    };
+    document.head.appendChild(script);
+  });
+}
+
+async function prepareDownload(item) {
+  downloadLink.disabled = true;
+  downloadLink.textContent = '正在准备原图…';
+  downloadFallback.hidden = true;
+  saveHint.hidden = true;
+  downloadError.hidden = true;
+  try {
+    let bytes;
+    if (location.protocol === 'file:') {
+      bytes = await readLocalPng(item.file);
+    } else {
+      const response = await fetch(asset(item.file), {signal: item.controller.signal});
+      if (!response.ok) throw new Error('Original PNG request failed');
+      bytes = new Uint8Array(await response.arrayBuffer());
+    }
+    if (item !== download) return;
+    if (bytes.length < 8 || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71) {
+      throw new Error('Original PNG is invalid');
+    }
+    const png = new Blob([bytes], {type: 'image/png'});
+    item.previewUrl = URL.createObjectURL(png);
+    item.fileUrl = URL.createObjectURL(new Blob([bytes], {type: 'application/octet-stream'}));
+    fullImage.src = wechat ? asset(item.file) : item.previewUrl;
+    if (mobile && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+      const files = [new File([png], '航展留住时光-' + item.file, {type: 'image/png'})];
+      if (navigator.canShare({files})) item.shareFiles = files;
+    }
+    downloadLink.textContent = item.shareFiles ? (ios ? '保存到相册' : '保存图片') : '下载图片';
+    downloadFallback.hidden = !item.shareFiles;
+    if (mobile) {
+      saveHint.textContent = item.shareFiles
+        ? '在系统菜单中选择「存储图像」或相册。'
+        : '也可长按图片，使用浏览器的保存选项。';
+      saveHint.hidden = false;
+    }
+  } catch (error) {
+    if (item !== download) return;
+    downloadError.textContent = '原图加载失败，请重试。';
+    downloadError.hidden = false;
+    downloadLink.textContent = '重新加载原图';
+  }
+  downloadLink.disabled = false;
+}
+
+function releaseDownload() {
+  if (!download) return;
+  const {controller, previewUrl, fileUrl, requested} = download;
+  download = null;
+  controller.abort();
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  if (fileUrl && requested) setTimeout(() => URL.revokeObjectURL(fileUrl), 60000);
+  else if (fileUrl) URL.revokeObjectURL(fileUrl);
+}
+
+function saveFile(item) {
+  const link = document.createElement('a');
+  link.href = item.fileUrl;
+  link.download = '航展留住时光-' + item.file;
+  link.hidden = true;
+  document.body.appendChild(link);
+  item.requested = true;
+  // Start the download in the same user gesture. The link never points to an image page.
+  link.click();
+  link.remove();
+}
+
+downloadFallback.addEventListener('click', () => {
+  if (download && download.fileUrl) saveFile(download);
+});
+downloadLink.addEventListener('click', () => {
+  const item = download;
+  if (!item || downloadLink.disabled) return;
+  if (!item.fileUrl) {
+    prepareDownload(item);
+    return;
+  }
+  if (!item.shareFiles) {
+    saveFile(item);
+    return;
+  }
+  downloadLink.disabled = true;
+  downloadError.hidden = true;
+  navigator.share({files: item.shareFiles}).catch(error => {
+    if (item === download && error.name !== 'AbortError') {
+      downloadError.textContent = '系统保存菜单不可用，可选择「下载原图」或长按图片保存。';
+      downloadError.hidden = false;
+    }
+  }).finally(() => {
+    if (item === download) downloadLink.disabled = false;
+  });
+});
+
 function showPreview(file, title) {
-  fullImage.src = asset(file);
+  releaseDownload();
+  fullImage.src = thumb(file);
   fullImage.alt = title;
   find('previewTitle').textContent = title;
-  downloadLink.href = asset(file) + (location.protocol === 'file:' ? '' : '?download=1');
-  downloadLink.download = '航展留住时光-' + file;
-  find('wechatHint').hidden = !wechat;
   preview.hidden = false;
   find('content').inert = true;
   document.body.style.overflow = 'hidden';
   closeButton.focus({preventScroll: true});
+  download = {file, controller: new AbortController()};
+  prepareDownload(download);
 }
 
 function render() {
@@ -269,6 +400,7 @@ function render() {
     showPreview(...item);
   } else if (!item && activeImage) {
     activeImage = '';
+    releaseDownload();
     preview.hidden = true;
     find('content').inert = false;
     document.body.style.overflow = '';
@@ -298,11 +430,11 @@ document.addEventListener('keydown', event => {
   if (preview.hidden) return;
   if (event.key === 'Escape') closePreview();
   if (event.key === 'Tab') {
-    const controls = [closeButton, downloadLink, find('returnMini')];
+    const controls = [closeButton, find('returnMini')];
     if (event.shiftKey && document.activeElement === controls[0]) {
       event.preventDefault();
-      controls[2].focus();
-    } else if (!event.shiftKey && document.activeElement === controls[2]) {
+      controls[1].focus();
+    } else if (!event.shiftKey && document.activeElement === controls[1]) {
       event.preventDefault();
       controls[0].focus();
     }
