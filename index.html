@@ -113,7 +113,7 @@ a { color: inherit; text-decoration: none; }
   display: grid; gap: .42rem; padding: .65rem 1rem max(.65rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--line); background: #102640;
 }
-.actions button, .actions a {
+.actions button {
   display: grid; place-items: center; min-height: 44px; width: 100%;
   border: 1px solid var(--line); border-radius: .65rem;
   background: transparent; font-weight: 750; text-align: center;
@@ -135,10 +135,6 @@ a { color: inherit; text-decoration: none; }
     padding: .85rem; text-align: center;
   }
   .category img { height: 7.6rem; }
-}
-@media (orientation: landscape) and (max-height: 32rem) {
-  .actions { grid-template-columns: 1.4fr 1fr; }
-  .hint { grid-column: 1 / -1; }
 }
 </style>
 </head>
@@ -178,7 +174,6 @@ a { color: inherit; text-decoration: none; }
     <div class="workspace"><img id="fullImage" alt=""></div>
     <div class="actions">
       <button id="downloadLink" class="download" type="button" disabled>正在准备原图…</button>
-      <a id="returnMini" href="https://wxmpurl.cn/g0ESPMzXzor">返回小程序</a>
       <p id="saveStatus" class="hint" role="status" hidden></p>
     </div>
   </div>
@@ -316,13 +311,9 @@ function releaseDownload() {
 }
 
 function showAlbumHint(systemMenuOpened) {
-  if (!mobile) {
-    saveStatus.textContent = '请在手机上打开此页，将图片保存到相册。';
-  } else if (systemMenuOpened) {
-    saveStatus.textContent = '请选择系统菜单中的「存储图像」或相册。若未显示，可长按上方原图保存。';
-  } else {
-    saveStatus.textContent = '请长按上方原图，在浏览器菜单中选择保存图片。';
-  }
+  saveStatus.textContent = systemMenuOpened
+    ? '请选择系统菜单中的「存储图像」或相册。如点击按钮无法下载时，请长按图片进行下载。'
+    : '如点击按钮无法下载时，请长按图片进行下载。';
   saveStatus.hidden = false;
 }
 
@@ -405,13 +396,13 @@ document.addEventListener('keydown', event => {
   if (preview.hidden) return;
   if (event.key === 'Escape') closePreview();
   if (event.key === 'Tab') {
-    const controls = [closeButton, find('returnMini')];
-    if (event.shiftKey && document.activeElement === controls[0]) {
+    const lastControl = downloadLink.disabled ? closeButton : downloadLink;
+    if (event.shiftKey && document.activeElement === closeButton) {
       event.preventDefault();
-      controls[1].focus();
-    } else if (!event.shiftKey && document.activeElement === controls[1]) {
+      lastControl.focus();
+    } else if (!event.shiftKey && document.activeElement === lastControl) {
       event.preventDefault();
-      controls[0].focus();
+      closeButton.focus();
     }
   }
 });
