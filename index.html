@@ -214,7 +214,9 @@ const keys = Object.keys(groups);
 const wechat = /MicroMessenger/i.test(navigator.userAgent);
 const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const mobile = ios || /Android/i.test(navigator.userAgent);
+const android = /Android/i.test(navigator.userAgent);
+const androidWechat = android && wechat;
+const mobile = ios || android;
 let activeCategory = '';
 let activeImage = '';
 let returnFocus = null;
@@ -290,9 +292,9 @@ async function prepareDownload(item) {
     }
     item.png = new Blob([bytes], {type: 'image/png'});
     item.saveName = '航展留住时光-' + item.file;
-    item.previewUrl = URL.createObjectURL(item.png);
-    fullImage.src = wechat ? asset(item.file) : item.previewUrl;
-    if (mobile && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+    if (!wechat) item.previewUrl = URL.createObjectURL(item.png);
+    fullImage.src = item.previewUrl || asset(item.file);
+    if (mobile && !androidWechat && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
       const files = [new File([item.png], item.saveName, {type: 'image/png'})];
       try {
         if (navigator.canShare({files})) item.shareFiles = files;
@@ -332,6 +334,26 @@ function showSaveOptions(item, systemMenuOpened = false) {
   saveStatus.hidden = false;
 }
 
+function saveInAndroidWeChat(file) {
+  const originalUrl = new URL(asset(file), location.href).href;
+  downloadOriginal.removeAttribute('download');
+  downloadOriginal.href = originalUrl;
+  downloadOriginal.textContent = '打开 PNG 原图';
+  downloadOriginal.hidden = false;
+  saveStatus.textContent = '长按图片，选择微信菜单中的「保存图片」。';
+  saveStatus.hidden = false;
+
+  // Keep the real image and long-press instructions available if the bridge is blocked.
+  try {
+    const bridge = window.WeixinJSBridge;
+    if (typeof bridge?.invoke === 'function') {
+      bridge.invoke('imagePreview', {current: originalUrl, urls: [originalUrl]}, () => {});
+    }
+  } catch {
+    // This client does not allow opening the native preview from this page.
+  }
+}
+
 async function saveOnDesktop(item) {
   const handle = await window.showSaveFilePicker({
     suggestedName: item.saveName,
@@ -356,6 +378,10 @@ downloadLink.addEventListener('click', async () => {
   if (!item || downloadLink.disabled) return;
   if (!item.png) {
     prepareDownload(item);
+    return;
+  }
+  if (androidWechat) {
+    saveInAndroidWeChat(item.file);
     return;
   }
   const useFilePicker = !mobile && typeof window.showSaveFilePicker === 'function';
