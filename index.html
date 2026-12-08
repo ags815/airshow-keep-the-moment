@@ -174,7 +174,7 @@ a { color: inherit; text-decoration: none; }
     <div class="workspace"><img id="fullImage" alt=""></div>
     <div class="actions">
       <button id="downloadLink" class="download" type="button" disabled>正在准备原图…</button>
-      <a id="androidDownload" class="download" download hidden>下载 PNG 原图</a>
+      <a id="directDownload" class="download" download hidden>下载 PNG 原图</a>
       <a id="downloadOriginal" download hidden>下载 PNG 原图</a>
       <p id="saveStatus" class="hint" role="status" hidden></p>
     </div>
@@ -209,7 +209,7 @@ const grid = find('grid');
 const closeButton = find('close');
 const fullImage = find('fullImage');
 const downloadLink = find('downloadLink');
-const androidDownload = find('androidDownload');
+const directDownload = find('directDownload');
 const downloadOriginal = find('downloadOriginal');
 const saveStatus = find('saveStatus');
 const keys = Object.keys(groups);
@@ -218,9 +218,12 @@ const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const android = /Android/i.test(navigator.userAgent) ||
   (navigator.userAgentData && navigator.userAgentData.platform === 'Android');
-const androidWechat = android && wechat;
-const androidBrowser = android && !wechat && location.protocol !== 'file:';
-const mobile = ios || android;
+const harmonyMobile = /OpenHarmony|HarmonyOS|ArkWeb\//i.test(navigator.userAgent) &&
+  !/\(PC[;)]/i.test(navigator.userAgent);
+const harmonyWechat = harmonyMobile && wechat;
+const wechatPreview = (android || harmonyMobile) && wechat;
+const browserDownload = (android || harmonyMobile) && !wechat && location.protocol !== 'file:';
+const mobile = ios || android || harmonyMobile;
 let activeCategory = '';
 let activeImage = '';
 let returnFocus = null;
@@ -298,7 +301,7 @@ async function prepareDownload(item) {
     item.saveName = '航展留住时光-' + item.file;
     if (!wechat) item.previewUrl = URL.createObjectURL(item.png);
     fullImage.src = item.previewUrl || asset(item.file);
-    if (mobile && !androidWechat && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+    if (mobile && !wechatPreview && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
       const files = [new File([item.png], item.saveName, {type: 'image/png'})];
       try {
         if (navigator.canShare({files})) item.shareFiles = files;
@@ -347,18 +350,20 @@ function showOriginalImageLink(originalUrl, hint) {
   saveStatus.hidden = false;
 }
 
-function showAndroidDownload(file) {
+function showBrowserDownload(file) {
   const originalUrl = asset(file);
-  androidDownload.href = originalUrl;
-  androidDownload.download = '航展留住时光-' + file;
-  androidDownload.hidden = false;
+  directDownload.href = originalUrl;
+  directDownload.download = '航展留住时光-' + file;
+  directDownload.hidden = false;
   downloadLink.hidden = true;
   showOriginalImageLink(originalUrl, '下载完成后可在浏览器的下载列表查看。也可长按图片保存。');
 }
 
-function saveInAndroidWeChat(file) {
+function saveInWeChat(file) {
   const originalUrl = new URL(asset(file), location.href).href;
-  showOriginalImageLink(originalUrl, '长按图片，选择微信菜单中的「保存图片」。');
+  showOriginalImageLink(originalUrl, harmonyWechat
+    ? '长按图片，选择「保存图片」。如无保存选项，请通过微信右上角菜单在浏览器打开，再下载 PNG。'
+    : '长按图片，选择微信菜单中的「保存图片」。');
 
   // Keep the real image and long-press instructions available if the bridge is blocked.
   try {
@@ -391,14 +396,18 @@ async function saveOnDesktop(item) {
 }
 
 downloadLink.addEventListener('click', async () => {
+  if (harmonyWechat && activeImage) {
+    saveInWeChat(activeImage);
+    return;
+  }
   const item = download;
   if (!item || downloadLink.disabled) return;
   if (!item.png) {
     prepareDownload(item);
     return;
   }
-  if (androidWechat) {
-    saveInAndroidWeChat(item.file);
+  if (wechatPreview) {
+    saveInWeChat(item.file);
     return;
   }
   const useFilePicker = !mobile && typeof window.showSaveFilePicker === 'function';
@@ -426,15 +435,21 @@ downloadLink.addEventListener('click', async () => {
 
 function showPreview(file, title) {
   releaseDownload();
-  fullImage.src = androidBrowser ? asset(file) : thumb(file);
+  fullImage.src = browserDownload || harmonyWechat ? asset(file) : thumb(file);
   fullImage.alt = title;
   find('previewTitle').textContent = title;
   preview.hidden = false;
   find('content').inert = true;
   document.body.style.overflow = 'hidden';
   closeButton.focus({preventScroll: true});
-  if (androidBrowser) {
-    showAndroidDownload(file);
+  if (browserDownload) {
+    showBrowserDownload(file);
+    return;
+  }
+  if (harmonyWechat) {
+    downloadLink.textContent = '保存到相册';
+    downloadLink.disabled = false;
+    showOriginalImageLink(asset(file), '长按图片可查看保存选项。');
     return;
   }
   download = {file, controller: new AbortController()};
