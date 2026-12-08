@@ -174,6 +174,7 @@ a { color: inherit; text-decoration: none; }
     <div class="workspace"><img id="fullImage" alt=""></div>
     <div class="actions">
       <button id="downloadLink" class="download" type="button" disabled>正在准备原图…</button>
+      <a id="androidDownload" class="download" download hidden>下载 PNG 原图</a>
       <a id="downloadOriginal" download hidden>下载 PNG 原图</a>
       <p id="saveStatus" class="hint" role="status" hidden></p>
     </div>
@@ -208,14 +209,17 @@ const grid = find('grid');
 const closeButton = find('close');
 const fullImage = find('fullImage');
 const downloadLink = find('downloadLink');
+const androidDownload = find('androidDownload');
 const downloadOriginal = find('downloadOriginal');
 const saveStatus = find('saveStatus');
 const keys = Object.keys(groups);
 const wechat = /MicroMessenger/i.test(navigator.userAgent);
 const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const android = /Android/i.test(navigator.userAgent);
+const android = /Android/i.test(navigator.userAgent) ||
+  (navigator.userAgentData && navigator.userAgentData.platform === 'Android');
 const androidWechat = android && wechat;
+const androidBrowser = android && !wechat && location.protocol !== 'file:';
 const mobile = ios || android;
 let activeCategory = '';
 let activeImage = '';
@@ -334,19 +338,32 @@ function showSaveOptions(item, systemMenuOpened = false) {
   saveStatus.hidden = false;
 }
 
-function saveInAndroidWeChat(file) {
-  const originalUrl = new URL(asset(file), location.href).href;
+function showOriginalImageLink(originalUrl, hint) {
   downloadOriginal.removeAttribute('download');
   downloadOriginal.href = originalUrl;
   downloadOriginal.textContent = '打开 PNG 原图';
   downloadOriginal.hidden = false;
-  saveStatus.textContent = '长按图片，选择微信菜单中的「保存图片」。';
+  saveStatus.textContent = hint;
   saveStatus.hidden = false;
+}
+
+function showAndroidDownload(file) {
+  const originalUrl = asset(file);
+  androidDownload.href = originalUrl;
+  androidDownload.download = '航展留住时光-' + file;
+  androidDownload.hidden = false;
+  downloadLink.hidden = true;
+  showOriginalImageLink(originalUrl, '下载完成后可在浏览器的下载列表查看。也可长按图片保存。');
+}
+
+function saveInAndroidWeChat(file) {
+  const originalUrl = new URL(asset(file), location.href).href;
+  showOriginalImageLink(originalUrl, '长按图片，选择微信菜单中的「保存图片」。');
 
   // Keep the real image and long-press instructions available if the bridge is blocked.
   try {
     const bridge = window.WeixinJSBridge;
-    if (typeof bridge?.invoke === 'function') {
+    if (bridge && typeof bridge.invoke === 'function') {
       bridge.invoke('imagePreview', {current: originalUrl, urls: [originalUrl]}, () => {});
     }
   } catch {
@@ -409,13 +426,17 @@ downloadLink.addEventListener('click', async () => {
 
 function showPreview(file, title) {
   releaseDownload();
-  fullImage.src = thumb(file);
+  fullImage.src = androidBrowser ? asset(file) : thumb(file);
   fullImage.alt = title;
   find('previewTitle').textContent = title;
   preview.hidden = false;
   find('content').inert = true;
   document.body.style.overflow = 'hidden';
   closeButton.focus({preventScroll: true});
+  if (androidBrowser) {
+    showAndroidDownload(file);
+    return;
+  }
   download = {file, controller: new AbortController()};
   prepareDownload(download);
 }
